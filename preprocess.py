@@ -1,67 +1,44 @@
-import nltk
 import re
-from nltk.corpus import stopwords
+from sklearn.feature_extraction.text import ENGLISH_STOP_WORDS
 
-nltk.download("stopwords")
 
-stop_words = set(stopwords.words("english"))
+# Keep negation words because they can reverse a review's meaning.
+NEGATION_WORDS = {"not", "no", "never", "neither", "nor"}
+STOP_WORDS = set(ENGLISH_STOP_WORDS) - NEGATION_WORDS
 
-# Keep negation words
-negation_words = {
-    "not",
-    "no",
-    "never",
-    "neither",
-    "nor"
+CONTRACTIONS = {
+    "don't": "do not",
+    "doesn't": "does not",
+    "didn't": "did not",
+    "isn't": "is not",
+    "wasn't": "was not",
+    "weren't": "were not",
+    "can't": "can not",
+    "couldn't": "could not",
+    "wouldn't": "would not",
+    "shouldn't": "should not",
+    "won't": "will not",
 }
 
-stop_words = stop_words - negation_words
 
-
-def clean_text(text):
-
+def clean_text(text: str) -> str:
+    """Normalize review text while retaining simple negation signals."""
     text = str(text).lower()
+    for contraction, expanded in CONTRACTIONS.items():
+        text = re.sub(r"\b" + re.escape(contraction) + r"\b", expanded, text)
 
-    # Handle common contractions
-    text = re.sub(r"don't", "do not", text)
-    text = re.sub(r"doesn't", "does not", text)
-    text = re.sub(r"didn't", "did not", text)
-    text = re.sub(r"isn't", "is not", text)
-    text = re.sub(r"wasn't", "was not", text)
-    text = re.sub(r"weren't", "were not", text)
-    text = re.sub(r"can't", "can not", text)
-    text = re.sub(r"couldn't", "could not", text)
-    text = re.sub(r"wouldn't", "would not", text)
-    text = re.sub(r"shouldn't", "should not", text)
-    text = re.sub(r"won't", "will not", text)
+    text = re.sub(r"[^a-z\s]", " ", text)
+    words = [word for word in text.split() if word not in STOP_WORDS]
 
-    # Remove punctuation
-    text = re.sub(r"[^a-zA-Z\s]", " ", text)
-
-    words = text.split()
-
-    # Remove unnecessary stopwords
-    words = [
-        word for word in words
-        if word not in stop_words
-    ]
-
-    # Negation handling
     result = []
-
-    for i, word in enumerate(words):
-
-        if word == "not" and i + 1 < len(words):
-
-            next_word = words[i + 1]
-
-            result.append("not_" + next_word)
-
-        elif i > 0 and words[i - 1] == "not":
-
+    index = 0
+    while index < len(words):
+        word = words[index]
+        if word == "not" and index + 1 < len(words):
+            result.append("not_" + words[index + 1])
+            index += 2
             continue
-
-        else:
-            result.append(word)
+        result.append(word)
+        index += 1
 
     return " ".join(result)
